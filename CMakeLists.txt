@@ -64,9 +64,22 @@ else()
 endif()
 
 # Saves: the World as checksummed bytes, written atomically with the previous
-# save kept (src/save/save.h).
-add_library(familiar_save STATIC src/save/save.cpp src/save/sha256.cpp)
-target_link_libraries(familiar_save PUBLIC familiar_sim)
+# save kept (src/save/save.h), in Strata's save container (modules/blobsave).
+# Only that module is fetched here, with SOURCE_SUBDIR, so the rules and tests
+# stay engine-free; FAMILIAR_BLOBSAVE_REF is its own pin, apart from the
+# engine's FAMILIAR_STRATA_REF below, so moving one never moves the other. A
+# local checkout: -DFETCHCONTENT_SOURCE_DIR_STRATA_BLOBSAVE=<path>.
+include(FetchContent)
+set(FAMILIAR_BLOBSAVE_REF "af5f0c72385f21e245e98d5dbbf6f93e41a21912" CACHE STRING
+    "Strata commit for modules/blobsave, the save container (a full commit SHA)")
+FetchContent_Declare(strata_blobsave
+  GIT_REPOSITORY https://github.com/Preponderous-Software/strata.git
+  GIT_TAG ${FAMILIAR_BLOBSAVE_REF}
+  SOURCE_SUBDIR modules/blobsave)
+FetchContent_MakeAvailable(strata_blobsave)
+
+add_library(familiar_save STATIC src/save/save.cpp)
+target_link_libraries(familiar_save PUBLIC familiar_sim strata::blobsave)
 familiar_warnings(familiar_save)
 
 # Sound: what the night sounds like (cues, from the world) and the synth that
@@ -78,7 +91,7 @@ familiar_warnings(familiar_audio)
 
 if(FAMILIAR_BUILD_TESTS)
   enable_testing()
-  foreach(t movement town doors cat craft autopilot saves audio ways)
+  foreach(t movement town doors cat craft autopilot saves save_compat audio ways)
     add_executable(test_${t} tests/test_${t}.cpp)
     target_link_libraries(test_${t} PRIVATE familiar_sim familiar_save familiar_audio)
     target_compile_definitions(test_${t} PRIVATE FAMILIAR_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
