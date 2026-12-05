@@ -19,8 +19,8 @@ jobs:
     name: Docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -46,7 +46,7 @@ jobs:
     name: Save compatibility
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the save code and its tests (no engine)
         run: |
           cmake -S . -B build -DFAMILIAR_WITH_STRATA=OFF -DFAMILIAR_WARNINGS_AS_ERRORS=ON
