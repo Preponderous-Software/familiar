@@ -12,6 +12,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the arcade (the scheduled Strata bump starts this with false)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -32,6 +37,6 @@ jobs:
         python3 -m http.server 8081 --bind 127.0.0.1 --directory web-site > http-layout.log 2>&1 &
         sleep 1
         node web/smoke/layout.cjs http://127.0.0.1:8081/ smoke-out/layout
-      deploy: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ARCADE_ENABLED == 'true') }}
+      deploy: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.ARCADE_ENABLED == 'true') }}
     secrets:
       ARCADE_TOKEN: ${{ secrets.ARCADE_TOKEN }}
