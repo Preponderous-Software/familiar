@@ -1,26 +1,25 @@
 #include "save/save.h"
 
+#include <array>
 #include <cmath>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <type_traits>
 
-#include "save/sha256.h"
+#include "strata/blobsave/bytes.hpp"
+#include "strata/blobsave/container.hpp"
+#include "strata/blobsave/slot.hpp"
 #include "sim/cat.h"
 #include "sim/notebook.h"
 
-namespace fs = std::filesystem;
+namespace blobsave = strata::blobsave;
 
 namespace familiar {
 
 namespace {
 
-constexpr char kMagic[8] = {'F', 'A', 'M', 'I', 'L', 'I', 'A', 'R'};
-constexpr size_t kHeader = 8 + 4 + 8;  // magic, version, length
-constexpr size_t kDigest = 32;
+// Kindling's container (strata::blobsave), with the checksum over the magic,
+// version and length as well as the payload, so a damaged version or length
+// is caught before either is trusted.
+const blobsave::Format kFormat{{'F', 'A', 'M', 'I', 'L', 'I', 'A', 'R'}, 1, kSaveVersion,
+                               blobsave::Checksum::HeaderAndPayload};
 
 // A reminder for whoever grows the World: every field the rules keep must be
 // in the save (Fields::world below), behind a new kSaveVersion, with a test
@@ -29,26 +28,9 @@ constexpr size_t kDigest = 32;
 // once the save carries the new fields.
 static_assert(sizeof(World) == 176, "World changed: add its new fields to the save (src/save/save.cpp), bump kSaveVersion");
 
-// Writes little-endian.
-struct ByteWriter {
-    std::vector<uint8_t> out;
-    void raw(uint64_t v, int bytes) {
-        for (int i = 0; i < bytes; ++i) out.push_back(static_cast<uint8_t>(v >> (8 * i)));
-    }
-    template <class T>
-    void value(const T& v) {
-        if constexpr (std::is_same_v<T, bool>) {
-            raw(v ? 1 : 0, 1);
-        } else if constexpr (std::is_same_v<T, float>) {
-            uint32_t bits;
-            std::memcpy(&bits, &v, 4);
-            raw(bits, 4);
-        } else if constexpr (std::is_enum_v<T>) {
-            raw(static_cast<uint64_t>(static_cast<int64_t>(v)), 4);
-        } else {
-            raw(static_cast<uint64_t>(v), static_cast<int>(sizeof(T)));
-        }
-    }
+// Writes little-endian (strata::blobsave), and arrays with their length.
+struct ByteWriter : blobsave::Writer {
+    using blobsave::Writer::value;
     // An array: its length, then its elements.
     template <class T, size_t N>
     void array(std::array<T, N>& a) {
@@ -57,36 +39,10 @@ struct ByteWriter {
     }
 };
 
-// Reads little-endian, refusing to read past the end.
-struct ByteReader {
-    const uint8_t* p;
-    size_t n, at = 0;
-    bool ok = true;
-    uint64_t raw(int bytes) {
-        if (!ok || n - at < static_cast<size_t>(bytes)) {
-            ok = false;
-            return 0;
-        }
-        uint64_t v = 0;
-        for (int i = 0; i < bytes; ++i) v |= static_cast<uint64_t>(p[at + i]) << (8 * i);
-        at += static_cast<size_t>(bytes);
-        return v;
-    }
-    template <class T>
-    void value(T& v) {
-        if constexpr (std::is_same_v<T, bool>) {
-            const uint64_t b = raw(1);
-            if (b > 1) ok = false;
-            v = b != 0;
-        } else if constexpr (std::is_same_v<T, float>) {
-            const auto bits = static_cast<uint32_t>(raw(4));
-            std::memcpy(&v, &bits, 4);
-        } else if constexpr (std::is_enum_v<T>) {
-            v = static_cast<T>(static_cast<int32_t>(static_cast<uint32_t>(raw(4))));
-        } else {
-            v = static_cast<T>(raw(static_cast<int>(sizeof(T))));
-        }
-    }
+// Reads little-endian, refusing to read past the end (strata::blobsave).
+struct ByteReader : blobsave::Reader {
+    using blobsave::Reader::Reader;
+    using blobsave::Reader::value;
     // An array saved with its length: a shorter one (from a town with fewer
     // gates or houses) leaves the rest at their defaults; a longer one is
     // refused, because this game has nowhere to keep it.
@@ -198,12 +154,7 @@ bool plausible(const World& w, std::string* error) {
     return true;
 }
 
-bool readFile(const std::string& path, std::vector<uint8_t>& out) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
-    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    return !f.bad();
-}
+blobsave::SlotFiles slotFiles(const std::string& slot) { return blobsave::slotFiles(slot, "familiar.save"); }
 
 }  // namespace
 
@@ -212,15 +163,7 @@ std::vector<uint8_t> encodeSave(const World& w) {
     Fields<ByteWriter> fields{payload};
     World copy = w;  // the ByteWriter only reads, but Fields takes the World by reference
     fields.world(copy);
-
-    ByteWriter file;
-    file.out.insert(file.out.end(), kMagic, kMagic + 8);
-    file.value(kSaveVersion);
-    file.value(static_cast<uint64_t>(payload.out.size()));
-    file.out.insert(file.out.end(), payload.out.begin(), payload.out.end());
-    const std::array<uint8_t, 32> digest = sha256(file.out.data(), file.out.size());
-    file.out.insert(file.out.end(), digest.begin(), digest.end());
-    return file.out;
+    return blobsave::seal(kFormat, payload.out);
 }
 
 bool decodeSave(const std::vector<uint8_t>& bytes, World& out, std::string* error) {
@@ -228,148 +171,65 @@ bool decodeSave(const std::vector<uint8_t>& bytes, World& out, std::string* erro
         if (error) *error = why;
         return false;
     };
-    if (bytes.size() < kHeader + kDigest || std::memcmp(bytes.data(), kMagic, 8) != 0) return fail("not a Familiar save");
-    ByteReader head{bytes.data(), bytes.size()};
-    head.at = 8;
-    uint32_t version = 0;
-    uint64_t length = 0;
-    head.value(version);
-    head.value(length);
-    if (length != bytes.size() - kHeader - kDigest) return fail("the save is truncated or has extra bytes");
-    // The checksum covers the header too, so a damaged version or length is
-    // caught here, before either is trusted.
-    const std::array<uint8_t, 32> digest = sha256(bytes.data(), kHeader + static_cast<size_t>(length));
-    if (std::memcmp(digest.data(), bytes.data() + kHeader + length, kDigest) != 0)
-        return fail("the save is damaged (its checksum does not match)");
-    // Older formats still load: each later version only adds fields.
-    if (version < 1 || version > kSaveVersion)
-        return fail("saved by a different version of Familiar (format " + std::to_string(version) + ")");
+    // The checksum is checked before the version is trusted. Older formats
+    // still load: each later version only adds fields.
+    const blobsave::Opened file = blobsave::open(kFormat, bytes);
+    switch (file.status) {
+        case blobsave::Status::Ok: break;
+        case blobsave::Status::NotThisFormat: return fail("not a Familiar save");
+        case blobsave::Status::WrongLength: return fail("the save is truncated or has extra bytes");
+        case blobsave::Status::Damaged: return fail("the save is damaged (its checksum does not match)");
+        case blobsave::Status::UnknownVersion:
+            return fail("saved by a different version of Familiar (format " + std::to_string(file.version) + ")");
+    }
 
-    ByteReader r{bytes.data() + kHeader, static_cast<size_t>(length)};
-    Fields<ByteReader> fields{r, version};
+    ByteReader r(file.payload, file.size);
+    Fields<ByteReader> fields{r, file.version};
     // Fields an older format lacks keep a new night's defaults (Smoke under
     // the old oak, for one); everything the format has is read over them.
     World w = newWorld(0);
     fields.world(w);
-    if (!r.ok || r.at != r.n) return fail("the save's contents do not parse");
+    if (!r.done()) return fail("the save's contents do not parse");
     // Migration: a save from before the notebook (format 3) gets the pages its
     // night has already earned (a joke told, a porch knocked at), as the next
     // tick would give them; the rules derive them from the World alone.
-    if (version < 3) notebookTick(w);
+    if (file.version < 3) notebookTick(w);
     if (!plausible(w, error)) return false;
     out = w;
     return true;
 }
 
-std::string savePath(const std::string& slot) { return (fs::path(slot) / "familiar.save").string(); }
-std::string previousSavePath(const std::string& slot) { return (fs::path(slot) / "familiar.save.prev").string(); }
+std::string savePath(const std::string& slot) { return slotFiles(slot).current; }
+std::string previousSavePath(const std::string& slot) { return slotFiles(slot).previous; }
 
 bool writeSave(const std::string& slot, const World& w, std::string* error) {
-    std::error_code ec;
-    fs::create_directories(slot, ec);
-    const std::vector<uint8_t> bytes = encodeSave(w);
-    // Never write a save this game could not read back.
-    {
+    const auto accepts = [](const std::vector<uint8_t>& bytes, std::string* why) {
         World check;
-        std::string why;
-        if (!decodeSave(bytes, check, &why)) {
-            if (error) *error = "the save would not read back (" + why + ")";
-            return false;
-        }
-    }
-    const fs::path tmp = fs::path(slot) / "familiar.save.tmp";
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        f.flush();
-        if (!f) {
-            if (error) *error = "could not write " + tmp.string();
-            return false;
-        }
-    }
-    // And check what reached the disk before it replaces anything.
-    {
-        std::vector<uint8_t> back;
-        if (!readFile(tmp.string(), back) || back != bytes) {
-            fs::remove(tmp, ec);
-            if (error) *error = "the save did not reach the disk intact";
-            return false;
-        }
-    }
-    // Keep what was there as the previous save, then move the new one in. A
-    // damaged save never replaces a good previous one: it is set aside as
-    // familiar.save.damaged instead (never deleted, in case it can be mended).
-    const fs::path cur = savePath(slot), prev = previousSavePath(slot);
-    if (fs::exists(cur, ec)) {
-        std::vector<uint8_t> old;
-        World check;
-        if (readFile(cur.string(), old) && decodeSave(old, check, nullptr)) {
-            fs::remove(prev, ec);
-            fs::rename(cur, prev, ec);
-            if (ec) {
-                if (error) *error = "could not keep the previous save: " + ec.message();
-                return false;
-            }
-        } else {
-            const fs::path damaged = fs::path(slot) / "familiar.save.damaged";
-            fs::remove(damaged, ec);
-            fs::rename(cur, damaged, ec);
-            if (ec) {
-                if (error) *error = "could not set the damaged save aside: " + ec.message();
-                return false;
-            }
-        }
-    }
-    fs::rename(tmp, cur, ec);
-    if (ec) {
-        if (error) *error = "could not move the new save into place: " + ec.message();
-        return false;
-    }
-    return true;
+        return decodeSave(bytes, check, why);
+    };
+    // Never write a save this game could not read back; check what reached the
+    // disk before it replaces anything; keep what was there as the previous
+    // save. A damaged save never replaces a good previous one: it is set aside
+    // as familiar.save.damaged instead (never deleted, in case it can be mended).
+    blobsave::WritePolicy policy;
+    policy.checkBeforeWrite = true;
+    policy.readBack = true;
+    policy.keepDamaged = true;
+    return blobsave::writeSlot(slotFiles(slot), encodeSave(w), accepts, policy, error);
 }
 
 LoadResult loadSave(const std::string& slot, World& out) {
-    LoadResult r;
-    std::vector<uint8_t> bytes;
-    std::string why;
-    const bool haveCurrent = readFile(savePath(slot), bytes);
-    if (haveCurrent && decodeSave(bytes, out, &why)) {
-        r.ok = true;
-        r.message = "Loaded your save.";
-        return r;
-    }
-    std::string whyPrev;
-    if (readFile(previousSavePath(slot), bytes) && decodeSave(bytes, out, &whyPrev)) {
-        r.ok = true;
-        r.fromPrevious = true;
-        r.message = haveCurrent ? "Your latest save was refused (" + why + "). Loaded the one before it."
-                                : "Loaded your previous save.";
-        return r;
-    }
-    r.message = haveCurrent ? "Your save was refused (" + why + ") and there is no good earlier save."
-                            : "No save to load.";
-    return r;
+    const blobsave::LoadResult r = blobsave::loadSlot(
+        slotFiles(slot), [&out](const std::vector<uint8_t>& bytes, std::string* why) { return decodeSave(bytes, out, why); });
+    LoadResult result;
+    result.ok = r.ok;
+    result.fromPrevious = r.fromPrevious;
+    result.message = r.message;
+    return result;
 }
 
-bool hasSave(const std::string& slot) {
-    std::error_code ec;
-    return fs::exists(savePath(slot), ec) || fs::exists(previousSavePath(slot), ec);
-}
+bool hasSave(const std::string& slot) { return blobsave::hasSlot(slotFiles(slot)); }
 
-std::string defaultSlot() {
-#ifdef _WIN32
-    char* appData = nullptr;
-    size_t len = 0;
-    std::string base = ".";
-    if (_dupenv_s(&appData, &len, "APPDATA") == 0 && appData) base = appData;
-    std::free(appData);
-    return (fs::path(base) / "Familiar" / "default").string();
-#else
-    const char* xdg = std::getenv("XDG_DATA_HOME");
-    if (xdg && *xdg) return (fs::path(xdg) / "familiar" / "default").string();
-    const char* home = std::getenv("HOME");
-    return (fs::path(home ? home : ".") / ".local" / "share" / "familiar" / "default").string();
-#endif
-}
+std::string defaultSlot() { return blobsave::defaultSlotDir("Familiar", "familiar"); }
 
 }  // namespace familiar
