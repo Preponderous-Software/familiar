@@ -1,3 +1,4 @@
+# The build and game jobs live in the shared workflow Preponderous-Software/game-workflows (cpp-game-ci.yml).
 name: CI
 
 on:
@@ -37,30 +38,6 @@ jobs:
           grep -q 'no-such-heading has no matching heading' out.txt
           rm broken.md out.txt
 
-  sim:
-    name: Rules and tests (Linux)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build the simulation and tests (no engine)
-        run: |
-          cmake -S . -B build -DFAMILIAR_WITH_STRATA=OFF -DFAMILIAR_WARNINGS_AS_ERRORS=ON
-          cmake --build build -j4
-      - name: Tests
-        run: ctest --test-dir build --output-on-failure
-
-  sim-windows:
-    name: Rules and tests (Windows, MSVC)
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -A x64 -DFAMILIAR_WITH_STRATA=OFF -DFAMILIAR_WARNINGS_AS_ERRORS=ON
-      - name: Build
-        run: cmake --build build --config Release --parallel
-      - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure
-
   saves:
     # Every committed save must load to the state it always loaded to. This job
     # is what blocks a change (a Strata bump included) that would break a
@@ -76,59 +53,31 @@ jobs:
       - name: Every fixture loads as before (state, re-encoding, refusals, pinned playthrough fingerprint)
         run: ctest --test-dir build --output-on-failure -R '^(saves|save_compat|autopilot)$'
 
-  game-linux:
-    name: Game (Linux, headless tour)
-    runs-on: ubuntu-24.04
-    env:
-      LIBGL_ALWAYS_SOFTWARE: "1"
-      GALLIUM_DRIVER: llvmpipe
-      __EGL_VENDOR_LIBRARY_FILENAMES: /usr/share/glvnd/egl_vendor.d/50_mesa.json
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install SDL3 build dependencies and Mesa
-        run: |
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev \
-            libegl-dev libgl-dev libegl1 libegl-mesa0 libgl1-mesa-dri
-      - name: Build the game on Strata
-        run: |
-          cmake -S . -B build -DFAMILIAR_WARNINGS_AS_ERRORS=ON -DFAMILIAR_BUILD_TESTS=OFF
-          cmake --build build -j4 --target familiar
-      - name: Headless tour
-        run: |
-          mkdir -p tour
-          ./build/familiar --headless --tour --frames tour --width 960 --height 540
-          test "$(ls tour/*.png | wc -l)" -eq 21
-      - name: Autopilot playthrough of the whole night (saved and reloaded at every step, pinned fingerprint)
-        run: |
-          mkdir -p autopilot
-          ./build/familiar --headless --autopilot --frames autopilot --slot autopilot/slot --width 960 --height 540 | tee autopilot/log.txt
-          test -f autopilot/slot/familiar.save
-          test -f autopilot/slot/familiar.save.prev
-          # Every step of the night, to Smoke going home at midnight.
-          for step in "lighting Nana's window lantern" "buying a cinnamon stick" "slipping into the churchyard" \
-                      "picking apples" "climbing in to Mr. Hale's latch" "brewing Nana's cider" "leading Smoke to the stones" \
-                      "making the offering with Nana" "Smoke has gone home"; do
-            grep -q "$step" autopilot/log.txt || { echo "the autopilot never got to: $step"; exit 1; }
-          done
-          grep -q "playthrough done at 12:00 am" autopilot/log.txt
-          test "$(ls autopilot/autopilot-*.png | wc -l)" -ge 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tour-linux
-          path: |
-            tour/
-            autopilot/
-
-  game-windows:
-    name: Game (Windows, MSVC)
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -A x64 -DFAMILIAR_WARNINGS_AS_ERRORS=ON
-      - name: Build
-        run: cmake --build build --config Release --parallel
-      - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure
+  ci:
+    uses: Preponderous-Software/game-workflows/.github/workflows/cpp-game-ci.yml@v1
+    with:
+      game: familiar
+      cmake-prefix: FAMILIAR
+      sim-windows: true
+      headless: |
+        # Headless tour
+        mkdir -p tour
+        ./build/familiar --headless --tour --frames tour --width 960 --height 540
+        test "$(ls tour/*.png | wc -l)" -eq 21
+        # Autopilot playthrough of the whole night (saved and reloaded at every step, pinned fingerprint)
+        mkdir -p autopilot
+        ./build/familiar --headless --autopilot --frames autopilot --slot autopilot/slot --width 960 --height 540 | tee autopilot/log.txt
+        test -f autopilot/slot/familiar.save
+        test -f autopilot/slot/familiar.save.prev
+        # Every step of the night, to Smoke going home at midnight.
+        for step in "lighting Nana's window lantern" "buying a cinnamon stick" "slipping into the churchyard" \
+                    "picking apples" "climbing in to Mr. Hale's latch" "brewing Nana's cider" "leading Smoke to the stones" \
+                    "making the offering with Nana" "Smoke has gone home"; do
+          grep -q "$step" autopilot/log.txt || { echo "the autopilot never got to: $step"; exit 1; }
+        done
+        grep -q "playthrough done at 12:00 am" autopilot/log.txt
+        test "$(ls autopilot/autopilot-*.png | wc -l)" -ge 30
+      artifact-name: tour-linux
+      artifact-path: |
+        tour/
+        autopilot/
