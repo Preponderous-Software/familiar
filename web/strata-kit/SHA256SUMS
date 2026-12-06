@@ -7,3 +7,5 @@ b46cfd1c14be8b0ff5cfc32a3618f14047fd4991daa9573447eeae77477e4b85  web/strata-kit
 c5aa2d6c013698bcffc1c6bda176e2757145542bc96adaa1c0464f28f55d6118  web/strata-kit/strata-idbfs/adapters/dom-save-note.js
 ae6dd2cfb067a1da976e8869a723257ea0f5e1b4897d409e0eae1f967d4aa7f2  web/strata-kit/strata-idbfs/adapters/console-save-log.js
 0523592b7d7d603d03f6e3a4f22c6b1d947d2567f6b3146f3eddda18d07fbf35  web/strata-kit/strata-idbfs/service.js
+a867bf5747b195ccb51c4845bd4b9a3b3a73965769f9a2655ba7850dd15fdf96  web/strata-kit/update.sh
+c91fe2ce70142dc79812fe5dad5b9a19d38b51915456691492fc5ae48a4664bb  tools/check-strata-web.sh
