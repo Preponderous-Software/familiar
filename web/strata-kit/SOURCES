@@ -16,3 +16,8 @@ web/strata-kit/strata-idbfs/adapters/emscripten-idbfs-sync.js Preponderous-Softw
 web/strata-kit/strata-idbfs/adapters/dom-save-note.js        Preponderous-Software/strata@6bd8ee818f7c667c31bbe8c79074a74371eecba8:web/kit/strata-idbfs/adapters/dom-save-note.js
 web/strata-kit/strata-idbfs/adapters/console-save-log.js     Preponderous-Software/strata@6bd8ee818f7c667c31bbe8c79074a74371eecba8:web/kit/strata-idbfs/adapters/console-save-log.js
 web/strata-kit/strata-idbfs/service.js                       Preponderous-Software/strata@6bd8ee818f7c667c31bbe8c79074a74371eecba8:web/kit/strata-idbfs/service.js
+# The vendoring script and its CI check (Strata's web/kit/, strata#139), pinned
+# on their own until a Strata release carries them; a later pin move to such a
+# release re-pins them to strata: when they are unchanged there.
+web/strata-kit/update.sh             Preponderous-Software/strata@75694929d52f063e96753de5bddec32f2835e8be:web/kit/update.sh
+tools/check-strata-web.sh            Preponderous-Software/strata@75694929d52f063e96753de5bddec32f2835e8be:web/kit/check-strata-web.sh
