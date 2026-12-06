@@ -144,7 +144,9 @@ the `.wasm` and hands its bytes to the engine, so nothing downloads twice. If
 Familiar can't run (no WebGL 2, the renderer fails, the engine stops, a lost
 WebGL context does not come back), the shell says why, with a link to more games.
 A device that draws under 12 frames a second is offered that link without
-losing the game (not in automated browsers or `?bench` runs).
+losing the game (not in automated browsers or `?bench` runs). The browser smoke test
+(`web/smoke/smoke.cjs`) runs on the web kit's `smoke/` harness, vendored the same way in
+`web/strata-kit/smoke/`.
 
 `web/strata-boot.js` bridges this classic (non-`MODULARIZE`) build to the
 loader: emcc's script tag sits inert in `<template id="strata-glue">`, the
