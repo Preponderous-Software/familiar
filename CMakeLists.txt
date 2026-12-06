@@ -176,11 +176,17 @@ if(FAMILIAR_WEB)
     "-sEXPORTED_FUNCTIONS=_main,_familiar_look,_familiar_stick,_familiar_press,_familiar_captured,_familiar_save,_familiar_restart,_familiar_to_doorstep,_familiar_to_spot,_familiar_to_place,_familiar_notebook,_familiar_cover,_familiar_help,_familiar_resize,_familiar_status,_familiar_sound"
     -lidbfs.js
     -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,FS,IDBFS,addRunDependency,removeRunDependency
-    "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
-    # The save flush (window.StrataIdbfs), vendored from Strata's web kit.
-    "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/web/strata-kit/strata-idbfs.js")
-  set_property(TARGET familiar-web APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
-    "${CMAKE_CURRENT_SOURCE_DIR}/web/strata-kit/strata-idbfs.js")
+    "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+  set_property(TARGET familiar-web APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+  # The save flush (window.StrataIdbfs), vendored from Strata's web kit
+  # (web/strata-kit/SOURCES), built into the glue in its load order.
+  set(FAMILIAR_IDBFS_JS core.js adapters/emscripten-idbfs-sync.js adapters/dom-save-note.js
+    adapters/console-save-log.js service.js)
+  list(TRANSFORM FAMILIAR_IDBFS_JS PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/web/strata-kit/strata-idbfs/")
+  foreach(js IN LISTS FAMILIAR_IDBFS_JS)
+    target_link_options(familiar-web PRIVATE "--pre-js=${js}")
+  endforeach()
+  set_property(TARGET familiar-web APPEND PROPERTY LINK_DEPENDS ${FAMILIAR_IDBFS_JS})
   # The loading shell (web/strata-kit, vendored from Strata) and its bridge go
   # inline into the page, with the download's size (web/strata_page.cmake).
   set_property(TARGET familiar-web APPEND PROPERTY LINK_DEPENDS
