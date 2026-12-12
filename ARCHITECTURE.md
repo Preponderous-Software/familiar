@@ -32,8 +32,8 @@ flowchart TD
         scene["scene<br/>meshes kept in step"]
         geometry["geometry<br/>town as triangles"]
     end
-    sim["src/sim (familiar_sim)<br/>town, world, doors, cat, craft,<br/>notebook, autopilot, math.h"]
-    save["src/save (familiar_save)<br/>save.cpp, sha256.cpp"]
+    sim["src/sim (familiar_sim)<br/>town, world, doors, npc, cat, craft,<br/>ways, notebook, autopilot, math.h"]
+    save["src/save (familiar_save)<br/>save.cpp, sha256.h"]
     audio["src/audio<br/>cues, synth (familiar_audio)<br/>device + miniaudio (familiar_sound)"]
     strata[["Strata engine<br/>(fetched at a pinned commit)"]]
     tests["tests/ (no GPU)"]
@@ -107,7 +107,8 @@ wall clock, so a save holds the whole night in one number.
 timeline
     title 31 October 2026 in Hollowell (sim/world.h, sim/doors.h, sim/craft.h)
     5:20 pm : tick 0 : costume on Nana's walk
-    5:44 pm : sunset : porch lights on, children out
+    5:35 pm : children out
+    5:44 pm : sunset : porch lights brighten
     6:14 pm : end of civil twilight : properly dark
     9:00 pm : porch lights off : trick-or-treating ends
     10:30 pm : Nana walks up Lantern Hill
@@ -155,7 +156,9 @@ each save and when the page is hidden.*
 
 The format only grows. A new version adds fields at the end, read when the save's version has them
 and left at a new night's defaults when it does not; `tests/fixtures` keeps saves from every
-version, and `tests/test_saves.cpp` loads each and plays on from it. A save from a newer Familiar
+version. `tests/test_save_compat.cpp` pins what each one loads to and re-encodes as, and
+`tests/test_saves.cpp` checks what each holds and plays on from the autopilot's moments to
+midnight. A save from a newer Familiar
 is refused, never half-read. `save.cpp` checks `sizeof(World)` at compile time, so a field added
 to the World without a place in the save stops the build.
 
