@@ -1,8 +1,11 @@
 # Save fixtures
 
 Saves written by earlier formats, kept so that every later version of Familiar is tested against
-them: `tests/test_saves.cpp` loads each one and plays on from it to Smoke's homecoming at midnight.
-A format change that cannot read one of these fails the build.
+them. `tests/test_save_compat.cpp` loads each one to a pinned fingerprint and re-encoding, also
+through the save slot and as the previous save behind a damaged one; every `.save` here must have a
+line in its `kFixtures` list. `tests/test_saves.cpp` checks what each one holds, and plays on from
+the `bright-asking` and `home` saves to Smoke's homecoming at midnight. A format change that cannot
+read one of these fails the tests.
 
 The `bright-asking` and `home` saves are moments of the autopilot's playthrough as it was at M5,
 when it knocked along Elm Street and walked home. Since the M5 follow-up the autopilot plays the
@@ -32,4 +35,5 @@ cmake --build build --target make_save_fixtures
 
 That writes the current format's files. When the format's version is bumped, run it once to add
 the new version's fixtures, and never regenerate an older version's: they stand for the saves
-players already have.
+players already have. Each new fixture needs a row in the table above and a line in
+`kFixtures` in `tests/test_save_compat.cpp`, which fails while a `.save` here has none.

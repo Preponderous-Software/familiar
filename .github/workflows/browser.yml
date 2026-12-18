@@ -1,5 +1,6 @@
 # Builds Familiar for the browser (Emscripten + Strata's WebGL 2 backend; see
-# docs/WEB.md), runs the test suite as wasm under Node (the pinned
+# "The loading shell" in README.md and the FAMILIAR_WEB block in
+# CMakeLists.txt), runs the test suite as wasm under Node (the pinned
 # fingerprints included), smoke-tests the page
 # in headless Chromium on a desktop and a phone profile, checks the touch
 # layout on eight phone profiles (web/smoke/layout.cjs), and, when enabled,
