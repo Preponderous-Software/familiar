@@ -113,7 +113,7 @@ if(FAMILIAR_BUILD_TESTS)
 endif()
 
 # ---------------------------------------------------------------- the game on Strata
-# Strata is fetched at FAMILIAR_STRATA_REF (the v0.7.0 tag: ABI 1.12), or
+# Strata is fetched at FAMILIAR_STRATA_REF (the v0.14.0 tag: ABI 1.25), or
 # taken from a local checkout with -DFETCHCONTENT_SOURCE_DIR_STRATA=<path>.
 # The desktop game (FAMILIAR_WITH_STRATA) and the browser game (FAMILIAR_WEB)
 # share everything but their main().
