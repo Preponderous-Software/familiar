@@ -105,6 +105,8 @@
   kbd { background: #33232f; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
   .row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
   #helpClose { min-width: 120px; min-height: 44px; }
+  #help p { margin: 8px 0; }
+  #helpMore summary { min-height: 44px; line-height: 44px; font-weight: 600; cursor: pointer; }
   #loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel);
     border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; z-index: 3; max-width: min(92vw, 440px); text-align: center; }
   .for-touch { display: none; }
@@ -172,12 +174,21 @@
 
 <div id="help" class="dialog" role="dialog" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Familiar</h2>
+  <p>Halloween night in the hill town of Hollowell. Go trick-or-treating, and help Nana keep Samhain: light the four
+  family lanterns, brew her cider, find Smoke, her old cat, and bring her to the stones on Lantern Hill for midnight.
+  Tonight you can also turn into a black cat, who sees the spirits out walking.</p>
+  <p style="color:var(--dim);font-size:13px">The cat and the spirits are this game's fairy tale, not something Wiccans believe or do.</p>
+  <p class="for-keys">Mouse looks, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walks. First, choose a costume on Nana's walk
+  (<kbd>1</kbd>&ndash;<kbd>4</kbd>), then knock (<kbd>E</kbd>) where a porch light is on.</p>
+  <p class="for-touch">Drag on the left to walk, on the right to look. First, choose a costume on Nana's walk,
+  then <b>Knock</b> where a porch light is on.</p>
+  <details id="helpMore">
+  <summary>More</summary>
   <p>Halloween night, 2026, in the hill town of Hollowell. The sun is setting where it really sets at 42&deg; north.
   Choose a costume and go trick-or-treating: knock on doors where the porch light is on, and have a joke ready. And tonight you can turn into a black cat:
   small and quick, able to jump onto fences, sheds and even roofs, slip through gaps, and nose up a latch from the inside.
   A cat can't knock or carry the candy bag, so the bag waits where you changed. And a cat sees the spirits out walking on the one night
   the veil is thin: the town's own dead, visiting.</p>
-  <p style="color:var(--dim);font-size:13px">The cat and the spirits are this game's fairy tale, not something Wiccans believe or do.</p>
   <ul class="for-keys">
     <li>Mouse: look. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>: walk, <kbd>Shift</kbd>: hurry.</li>
     <li><kbd>1</kbd>&ndash;<kbd>4</kbd> on Nana's walk: choose a costume. <kbd>E</kbd>: knock, pick up your bag, or open a latch.
@@ -196,11 +207,10 @@
       <b>Offer a joke</b>. <b>Notebook</b> (top) opens Wren's notebook; the note (<b>&#9835;</b>, top) turns the sound off and on.</li>
     <li>Tap the words at the top left to fold them away. <b>Save</b> saves now (the game also saves by itself); <b>New</b> asks before starting the night over.</li>
   </ul>
-  <p>Tonight Nana keeps Samhain, and you help: light the four family lanterns, brew her cider, find Smoke, her old cat,
-  and bring her to the stones on Lantern Hill for midnight.</p>
   <p style="color:var(--dim);font-size:13px">An early version: the game saves every two minutes, when you press Save, and when you leave the page; it picks up where you
   left off when you come back. Saves stay in this browser on this device. Built on the <a href="https://github.com/Preponderous-Software/strata">Strata</a>
   engine; <a href="https://github.com/Preponderous-Software/familiar">source</a>.</p>
+  </details>
   <div class="row"><button id="helpClose">Play</button></div>
 </div>
 
@@ -526,6 +536,7 @@
     window.addEventListener('pagehide', function () { refresh(); call.save(); });
     $('helpBtn').addEventListener('click', function () {
       if (document.pointerLockElement) document.exitPointerLock();
+      $('helpMore').open = false;
       $('help').style.display = 'block';
     });
     $('helpClose').addEventListener('click', function () {
